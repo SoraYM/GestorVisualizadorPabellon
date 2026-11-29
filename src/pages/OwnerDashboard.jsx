@@ -65,6 +65,14 @@ const LABEL_ARTICULO = {
   oculto: 'Oculto',
 }
 
+function formatearErrorSupabase(error) {
+  if (!error) return 'Ocurrió un error inesperado.'
+  if (error.code === 'PGRST116') {
+    return 'No se guardó el cambio (0 filas afectadas; revisa los permisos RLS en Supabase).'
+  }
+  return error.message
+}
+
 export default function OwnerDashboard({ session, perfil }) {
   const [puesto, setPuesto] = useState(null)
   const [cargando, setCargando] = useState(true)
@@ -145,7 +153,7 @@ export default function OwnerDashboard({ session, perfil }) {
     setGuardandoEstado(false)
 
     if (error) {
-      setFeedback({ tipo: 'error', texto: error.message })
+      setFeedback({ tipo: 'error', texto: formatearErrorSupabase(error) })
       return
     }
 
@@ -187,7 +195,7 @@ export default function OwnerDashboard({ session, perfil }) {
     setGuardandoPuesto(false)
 
     if (error) {
-      setFeedback({ tipo: 'error', texto: error.message })
+      setFeedback({ tipo: 'error', texto: formatearErrorSupabase(error) })
       return
     }
 
@@ -263,7 +271,7 @@ export default function OwnerDashboard({ session, perfil }) {
       setGuardandoArticulo(false)
 
       if (error) {
-        setArtError(error.message)
+        setArtError(formatearErrorSupabase(error))
         return
       }
 
@@ -288,7 +296,7 @@ export default function OwnerDashboard({ session, perfil }) {
       setGuardandoArticulo(false)
 
       if (error) {
-        setArtError(error.message)
+        setArtError(formatearErrorSupabase(error))
         return
       }
 
@@ -320,7 +328,7 @@ export default function OwnerDashboard({ session, perfil }) {
     setTogglingArtId(null)
 
     if (error) {
-      setFeedback({ tipo: 'error', texto: error.message })
+      setFeedback({ tipo: 'error', texto: formatearErrorSupabase(error) })
       return
     }
 
@@ -342,13 +350,26 @@ export default function OwnerDashboard({ session, perfil }) {
     setFeedback(null)
     setTogglingArtId(art.id)
 
-    const { error } = await supabase.from('articulos').delete().eq('id', art.id)
+    const { data, error } = await supabase
+      .from('articulos')
+      .delete()
+      .eq('id', art.id)
+      .select('id')
 
     setTogglingArtId(null)
     setConfirmarEliminarId(null)
 
     if (error) {
-      setFeedback({ tipo: 'error', texto: error.message })
+      setFeedback({ tipo: 'error', texto: formatearErrorSupabase(error) })
+      return
+    }
+
+    if (!data || data.length === 0) {
+      setFeedback({
+        tipo: 'error',
+        texto:
+          'No se eliminó el artículo (0 filas afectadas; revisa los permisos RLS en Supabase).',
+      })
       return
     }
 

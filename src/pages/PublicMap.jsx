@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Search } from 'lucide-react'
+import { RefreshCw, Search } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import MesaSheet from '../components/MesaSheet'
 
@@ -8,8 +8,10 @@ export default function PublicMap() {
   const [puestos, setPuestos] = useState([])
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState('Todos')
-  const [mesaSeleccionada, setMesaSeleccionada] = useState(null)
+  const [mesaSeleccionadaId, setMesaSeleccionadaId] = useState(null)
   const [cargando, setCargando] = useState(true)
+  const [realtimeEstado, setRealtimeEstado] = useState('conectando')
+  const [actualizando, setActualizando] = useState(false)
 
   const [errorMsg, setErrorMsg] = useState('')
 
@@ -21,7 +23,7 @@ export default function PublicMap() {
         .eq('activa', true)
         .order('fila')
         .order('columna'),
-      supabase.from('puestos').select('*, horario:horarios(*), articulos(*)'),
+      supabase.from('puestos').select('*, horario:horarios(*), articulos(*)').order('id'),
     ])
 
     if (resMesas.error || resPuestos.error) {
@@ -34,24 +36,69 @@ export default function PublicMap() {
     setCargando(false)
   }, [])
 
+  const refrescarManual = async () => {
+    if (actualizando) return
+    setActualizando(true)
+    await cargarDatos()
+    setActualizando(false)
+  }
+
   useEffect(() => {
     let active = true
-    Promise.resolve().then(() => {
+    const cargar = () => {
       if (active) cargarDatos()
-    })
+    }
 
+    Promise.resolve().then(cargar)
+
+    const channelName = `cambios-publicos-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
     const channel = supabase
-      .channel('cambios-publicos')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'puestos' }, cargarDatos)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'articulos' }, cargarDatos)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'mesas' }, cargarDatos)
-      .subscribe()
+      .channel(channelName)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'puestos' }, cargar)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'articulos' }, cargar)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'mesas' }, cargar)
+      .subscribe((status, err) => {
+        if (!active) return
+        if (status === 'SUBSCRIBED') {
+          setRealtimeEstado('en_vivo')
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          if (err) console.warn('Realtime:', status, err)
+          setRealtimeEstado('offline')
+        }
+      })
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        cargar()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', cargar)
 
     return () => {
       active = false
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', cargar)
       supabase.removeChannel(channel)
     }
   }, [cargarDatos])
+
+  useEffect(() => {
+    if (realtimeEstado === 'en_vivo') return undefined
+
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        cargarDatos()
+      }
+    }, 8000)
+
+    return () => clearInterval(id)
+  }, [realtimeEstado, cargarDatos])
+
+  const mesaSeleccionada = useMemo(
+    () => mesas.find((m) => m.id === mesaSeleccionadaId) || null,
+    [mesas, mesaSeleccionadaId]
+  )
   const categorias = useMemo(() => {
     const unicas = new Set(puestos.map((p) => p.categoria).filter(Boolean))
     return ['Todos', 'Abiertos', ...unicas]
@@ -122,9 +169,46 @@ export default function PublicMap() {
     <div className="min-h-screen pb-24 max-w-md mx-auto bg-slate-50">
       {/* Cabecera fija */}
       <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 pt-4 pb-3 space-y-3">
-        <div>
-          <h1 className="text-xl font-extrabold text-slate-900">Pabellón CU</h1>
-          <p className="text-xs text-slate-500">Toca una mesa para ver su puesto y catálogo</p>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <h1 className="text-xl font-extrabold text-slate-900">Pabellón CU</h1>
+            <p className="text-xs text-slate-500">Toca una mesa para ver su puesto y catálogo</p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+                realtimeEstado === 'en_vivo'
+                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                  : realtimeEstado === 'conectando'
+                    ? 'bg-slate-100 text-slate-600 border border-slate-200'
+                    : 'bg-amber-50 text-amber-800 border border-amber-200'
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  realtimeEstado === 'en_vivo'
+                    ? 'bg-emerald-500'
+                    : realtimeEstado === 'conectando'
+                      ? 'bg-slate-400 animate-pulse'
+                      : 'bg-amber-500'
+                }`}
+              />
+              {realtimeEstado === 'en_vivo'
+                ? 'En vivo'
+                : realtimeEstado === 'conectando'
+                  ? 'Sincronizando'
+                  : 'Auto-actualización'}
+            </span>
+            <button
+              type="button"
+              onClick={refrescarManual}
+              disabled={actualizando}
+              aria-label="Actualizar mapa"
+              className="p-1.5 rounded-full bg-slate-100 text-slate-600 hover:text-slate-900 active:scale-95 disabled:opacity-60"
+            >
+              <RefreshCw className={`w-4 h-4 ${actualizando ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
         </div>
 
         {/* Buscador */}
@@ -204,7 +288,7 @@ export default function PublicMap() {
                       <button
                         key={mesa.id}
                         type="button"
-                        onClick={() => setMesaSeleccionada(mesa)}
+                        onClick={() => setMesaSeleccionadaId(mesa.id)}
                         className={`min-w-[74px] h-16 px-2 rounded-2xl border-2 flex flex-col items-center justify-center active:scale-95 transition ${estiloMesa(
                           lista,
                           activa
@@ -230,7 +314,7 @@ export default function PublicMap() {
         key={mesaSeleccionada?.id ?? 'none'}
         mesa={mesaSeleccionada}
         puestos={mesaSeleccionada ? puestosPorMesa[mesaSeleccionada.id] || [] : []}
-        onClose={() => setMesaSeleccionada(null)}
+        onClose={() => setMesaSeleccionadaId(null)}
       />
     </div>
   )

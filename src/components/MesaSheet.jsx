@@ -10,18 +10,18 @@ const BADGE_ESTADO = {
 }
 
 export default function MesaSheet({ mesa, puestos, onClose }) {
-  const [turnoIdx, setTurnoIdx] = useState(() => {
-    if (!puestos?.length) return 0
-    const abiertoIdx = puestos.findIndex((p) => p.estado === 'abierto')
-    return abiertoIdx >= 0 ? abiertoIdx : 0
+  const [turnoId, setTurnoId] = useState(() => {
+    if (!puestos?.length) return null
+    const abierto = puestos.find((p) => p.estado === 'abierto')
+    return (abierto || puestos[0]).id
   })
 
   if (!mesa) return null
 
-  const puestoActual = puestos[Math.min(turnoIdx, Math.max(puestos.length - 1, 0))]
-  const articulosVisibles = (puestoActual?.articulos || []).filter(
-    (a) => a.estado !== 'oculto'
-  )
+  const puestoActual = puestos.find((p) => p.id === turnoId) || puestos[0]
+  const articulosVisibles = (puestoActual?.articulos || [])
+    .filter((a) => a.estado !== 'oculto')
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 
   return (
     <div
@@ -70,9 +70,9 @@ export default function MesaSheet({ mesa, puestos, onClose }) {
                     <button
                       key={p.id}
                       type="button"
-                      onClick={() => setTurnoIdx(idx)}
+                      onClick={() => setTurnoId(p.id)}
                       className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border ${
-                        idx === turnoIdx
+                        p.id === puestoActual?.id
                           ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-white text-slate-600 border-slate-200'
                       }`}
