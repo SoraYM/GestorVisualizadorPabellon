@@ -18,8 +18,12 @@ import {
   XCircle,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-
-const DIAS_CORTO = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+import {
+  DIAS_CORTO,
+  estaEnHorario,
+  formatearHorario,
+  obtenerEstadoEfectivo,
+} from '../lib/horarios'
 
 const CATEGORIAS_SUGERIDAS = ['Comida', 'Bebidas', 'Postres', 'Snacks', 'Accesorios']
 
@@ -77,6 +81,7 @@ export default function OwnerDashboard({ session, perfil }) {
   const [puesto, setPuesto] = useState(null)
   const [cargando, setCargando] = useState(true)
   const [feedback, setFeedback] = useState(null)
+  const [ahora, setAhora] = useState(() => new Date())
 
   const [guardandoEstado, setGuardandoEstado] = useState(false)
   const [editorPuestoAbierto, setEditorPuestoAbierto] = useState(false)
@@ -131,6 +136,47 @@ export default function OwnerDashboard({ session, perfil }) {
     }
   }, [session?.user?.id])
 
+  useEffect(() => {
+    const actualizar = () => setAhora(new Date())
+    const id = setInterval(actualizar, 30000)
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        actualizar()
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!puesto || puesto.estado === 'cerrado' || estaEnHorario(puesto.horario, ahora)) {
+      return undefined
+    }
+
+    let active = true
+    supabase
+      .from('puestos')
+      .update({ estado: 'cerrado' })
+      .eq('id', puesto.id)
+      .select('id, estado')
+      .single()
+      .then(({ data, error }) => {
+        if (!active || error || !data) return
+        setPuesto((prev) => (prev ? { ...prev, estado: data.estado } : prev))
+      })
+
+    return () => {
+      active = false
+    }
+  }, [puesto, ahora])
+
+  const enHorario = estaEnHorario(puesto?.horario, ahora)
+  const estadoEfectivo = obtenerEstadoEfectivo(puesto, ahora)
+
   const articulosOrdenados = useMemo(() => {
     return [...(puesto?.articulos || [])].sort((a, b) =>
       a.nombre.localeCompare(b.nombre, 'es')
@@ -138,7 +184,18 @@ export default function OwnerDashboard({ session, perfil }) {
   }, [puesto?.articulos])
 
   const cambiarEstadoPuesto = async (nuevoEstado) => {
-    if (!puesto || guardandoEstado || puesto.estado === nuevoEstado) return
+    if (!puesto || guardandoEstado || estadoEfectivo === nuevoEstado) return
+
+    if (
+      (nuevoEstado === 'abierto' || nuevoEstado === 'pausado') &&
+      !estaEnHorario(puesto.horario, new Date())
+    ) {
+      setFeedback({
+        tipo: 'error',
+        texto: 'No puedes abrir ni pausar tu puesto fuera de tu horario de atención.',
+      })
+      return
+    }
 
     setFeedback(null)
     setGuardandoEstado(true)
@@ -400,10 +457,10 @@ export default function OwnerDashboard({ session, perfil }) {
           {puesto && (
             <span
               className={`px-2.5 py-1 rounded-full text-xs font-semibold capitalize shrink-0 ${
-                BADGE_PUESTO[puesto.estado] || BADGE_PUESTO.cerrado
+                BADGE_PUESTO[estadoEfectivo] || BADGE_PUESTO.cerrado
               }`}
             >
-              {puesto.estado}
+              {estadoEfectivo}
             </span>
           )}
         </div>
@@ -456,14 +513,15 @@ export default function OwnerDashboard({ session, perfil }) {
               </p>
               <div className="grid grid-cols-3 gap-2">
                 {ESTADOS_PUESTO.map(({ id, label, Icon, activoClass, inactivoClass }) => {
-                  const activo = puesto.estado === id
+                  const activo = estadoEfectivo === id
+                  const bloqueadoPorHorario = !enHorario && id !== 'cerrado'
                   return (
                     <button
                       key={id}
                       type="button"
-                      disabled={guardandoEstado}
+                      disabled={guardandoEstado || bloqueadoPorHorario}
                       onClick={() => cambiarEstadoPuesto(id)}
-                      className={`py-3 px-2 rounded-2xl border flex flex-col items-center justify-center gap-1 text-xs font-bold active:scale-95 transition disabled:opacity-60 ${
+                      className={`py-3 px-2 rounded-2xl border flex flex-col items-center justify-center gap-1 text-xs font-bold active:scale-95 transition disabled:opacity-50 ${
                         activo ? activoClass : inactivoClass
                       }`}
                     >
@@ -473,6 +531,12 @@ export default function OwnerDashboard({ session, perfil }) {
                   )
                 })}
               </div>
+              {!enHorario && (
+                <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+                  Fuera de horario de atención ({formatearHorario(puesto.horario)}). El puesto
+                  permanece cerrado automáticamente.
+                </p>
+              )}
             </section>
 
             {/* Tarjeta 2: Ubicación y horario (solo lectura) */}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { RefreshCw, Search } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { obtenerEstadoEfectivo, obtenerPuestoActivoEnMesa } from '../lib/horarios'
 import MesaSheet from '../components/MesaSheet'
 
 export default function PublicMap() {
@@ -12,6 +13,7 @@ export default function PublicMap() {
   const [cargando, setCargando] = useState(true)
   const [realtimeEstado, setRealtimeEstado] = useState('conectando')
   const [actualizando, setActualizando] = useState(false)
+  const [ahora, setAhora] = useState(() => new Date())
 
   const [errorMsg, setErrorMsg] = useState('')
 
@@ -57,6 +59,7 @@ export default function PublicMap() {
       .on('postgres_changes', { event: '*', schema: 'public', table: 'puestos' }, cargar)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'articulos' }, cargar)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'mesas' }, cargar)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'horarios' }, cargar)
       .subscribe((status, err) => {
         if (!active) return
         if (status === 'SUBSCRIBED') {
@@ -69,6 +72,7 @@ export default function PublicMap() {
 
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
+        setAhora(new Date())
         cargar()
       }
     }
@@ -82,6 +86,14 @@ export default function PublicMap() {
       supabase.removeChannel(channel)
     }
   }, [cargarDatos])
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setAhora(new Date())
+    }, 30000)
+
+    return () => clearInterval(id)
+  }, [])
 
   useEffect(() => {
     if (realtimeEstado === 'en_vivo') return undefined
@@ -135,7 +147,7 @@ export default function PublicMap() {
     return listaPuestos.some((p) => {
       const pasaChip =
         filtro === 'Todos' ||
-        (filtro === 'Abiertos' && p.estado === 'abierto') ||
+        (filtro === 'Abiertos' && obtenerEstadoEfectivo(p, ahora) === 'abierto') ||
         p.categoria === filtro
 
       const pasaTexto =
@@ -156,10 +168,15 @@ export default function PublicMap() {
     if (!listaPuestos.length) {
       return 'bg-white border-dashed border-slate-300 text-slate-400'
     }
-    if (listaPuestos.some((p) => p.estado === 'abierto')) {
+    const puestoActivo = obtenerPuestoActivoEnMesa(listaPuestos, ahora)
+    if (!puestoActivo) {
+      return 'bg-slate-100 border-slate-300 text-slate-600'
+    }
+    const estado = obtenerEstadoEfectivo(puestoActivo, ahora)
+    if (estado === 'abierto') {
       return 'bg-emerald-50 border-emerald-500 text-emerald-900 shadow-sm'
     }
-    if (listaPuestos.some((p) => p.estado === 'pausado')) {
+    if (estado === 'pausado') {
       return 'bg-amber-50 border-amber-400 text-amber-900'
     }
     return 'bg-slate-100 border-slate-300 text-slate-600'
@@ -282,7 +299,7 @@ export default function PublicMap() {
                   {mesasFila.map((mesa) => {
                     const lista = puestosPorMesa[mesa.id] || []
                     const activa = coincideFiltro(lista)
-                    const principal = lista.find((p) => p.estado === 'abierto') || lista[0]
+                    const principal = obtenerPuestoActivoEnMesa(lista, ahora) || lista[0]
 
                     return (
                       <button
@@ -314,6 +331,7 @@ export default function PublicMap() {
         key={mesaSeleccionada?.id ?? 'none'}
         mesa={mesaSeleccionada}
         puestos={mesaSeleccionada ? puestosPorMesa[mesaSeleccionada.id] || [] : []}
+        ahora={ahora}
         onClose={() => setMesaSeleccionadaId(null)}
       />
     </div>

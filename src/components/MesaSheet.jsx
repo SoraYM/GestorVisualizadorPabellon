@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { X, Clock, Tag } from 'lucide-react'
-
-const DIAS_CORTO = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
+import {
+  DIAS_CORTO,
+  estaEnHorario,
+  obtenerEstadoEfectivo,
+  obtenerPuestoActivoEnMesa,
+} from '../lib/horarios'
 
 const BADGE_ESTADO = {
   abierto: 'bg-emerald-100 text-emerald-800',
@@ -9,16 +13,18 @@ const BADGE_ESTADO = {
   cerrado: 'bg-slate-200 text-slate-700',
 }
 
-export default function MesaSheet({ mesa, puestos, onClose }) {
+export default function MesaSheet({ mesa, puestos, ahora = new Date(), onClose }) {
   const [turnoId, setTurnoId] = useState(() => {
     if (!puestos?.length) return null
-    const abierto = puestos.find((p) => p.estado === 'abierto')
-    return (abierto || puestos[0]).id
+    const enTurno = obtenerPuestoActivoEnMesa(puestos, ahora)
+    return (enTurno || puestos[0]).id
   })
 
   if (!mesa) return null
 
   const puestoActual = puestos.find((p) => p.id === turnoId) || puestos[0]
+  const estadoEfectivo = obtenerEstadoEfectivo(puestoActual, ahora)
+  const enHorarioActual = estaEnHorario(puestoActual?.horario, ahora)
   const articulosVisibles = (puestoActual?.articulos || [])
     .filter((a) => a.estado !== 'oculto')
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
@@ -92,10 +98,10 @@ export default function MesaSheet({ mesa, puestos, onClose }) {
                       </h3>
                       <span
                         className={`px-2.5 py-1 rounded-full text-xs font-semibold capitalize shrink-0 ${
-                          BADGE_ESTADO[puestoActual.estado] || BADGE_ESTADO.cerrado
+                          BADGE_ESTADO[estadoEfectivo] || BADGE_ESTADO.cerrado
                         }`}
                       >
-                        {puestoActual.estado}
+                        {estadoEfectivo}
                       </span>
                     </div>
 
@@ -117,6 +123,12 @@ export default function MesaSheet({ mesa, puestos, onClose }) {
                         </span>
                       )}
                     </div>
+
+                    {!enHorarioActual && (
+                      <p className="text-xs font-medium text-slate-500">
+                        Fuera de horario de atención
+                      </p>
+                    )}
                   </div>
 
                   {/* Catálogo */}
