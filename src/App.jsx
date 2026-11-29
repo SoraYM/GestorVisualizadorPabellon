@@ -5,6 +5,7 @@ import BottomNav from './components/BottomNav'
 import PublicMap from './pages/PublicMap'
 import Login from './pages/Login'
 import OwnerDashboard from './pages/OwnerDashboard'
+import AdminDashboard from './pages/AdminDashboard'
 
 function ProtectedRoute({ loading, session, perfil, allowedRoles, children }) {
   if (loading) {
@@ -154,9 +155,7 @@ export default function App() {
               perfil={perfil}
               allowedRoles={['admin']}
             >
-              <div className="min-h-screen pb-24 max-w-md mx-auto p-6 text-center text-sm text-slate-500">
-                Admin (Bloque 3)
-              </div>
+              <AdminDashboard session={session} perfil={perfil} />
             </ProtectedRoute>
           }
         />
