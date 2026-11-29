@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { X, Clock, Tag } from 'lucide-react'
 import {
   DIAS_CORTO,
-  estaEnHorario,
   obtenerEstadoEfectivo,
+  obtenerMotivoEstado,
   obtenerPuestoActivoEnMesa,
 } from '../lib/horarios'
 
@@ -24,7 +24,7 @@ export default function MesaSheet({ mesa, puestos, ahora = new Date(), onClose }
 
   const puestoActual = puestos.find((p) => p.id === turnoId) || puestos[0]
   const estadoEfectivo = obtenerEstadoEfectivo(puestoActual, ahora)
-  const enHorarioActual = estaEnHorario(puestoActual?.horario, ahora)
+  const motivoEstado = obtenerMotivoEstado(puestoActual, ahora)
   const articulosVisibles = (puestoActual?.articulos || [])
     .filter((a) => a.estado !== 'oculto')
     .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
@@ -124,9 +124,9 @@ export default function MesaSheet({ mesa, puestos, ahora = new Date(), onClose }
                       )}
                     </div>
 
-                    {!enHorarioActual && (
+                    {motivoEstado && (
                       <p className="text-xs font-medium text-slate-500">
-                        Fuera de horario de atención
+                        {motivoEstado}
                       </p>
                     )}
                   </div>

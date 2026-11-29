@@ -28,11 +28,63 @@ export function estaEnHorario(horario, ahora = new Date()) {
   return minutosAhora >= inicio && minutosAhora < fin
 }
 
+export function fueActualizadoEnTurnoActual(puesto, ahora = new Date()) {
+  if (!puesto || !estaEnHorario(puesto.horario, ahora)) return false
+
+  // Retrocompatible si la columna aún no existe en Supabase
+  if (puesto.estado_actualizado_en === undefined) return true
+  if (!puesto.estado_actualizado_en) return false
+
+  const actualizado = new Date(puesto.estado_actualizado_en)
+  if (Number.isNaN(actualizado.getTime())) return false
+
+  const inicioMin = horaAMinutos(puesto.horario?.hora_inicio)
+  if (inicioMin === null) return false
+
+  const inicioTurnoHoy = new Date(
+    ahora.getFullYear(),
+    ahora.getMonth(),
+    ahora.getDate(),
+    Math.floor(inicioMin / 60),
+    inicioMin % 60,
+    0,
+    0
+  )
+
+  const margenMs = 2 * 60 * 1000
+  return (
+    actualizado.getTime() >= inicioTurnoHoy.getTime() - margenMs &&
+    actualizado.getTime() <= ahora.getTime() + margenMs
+  )
+}
+
 export function obtenerEstadoEfectivo(puesto, ahora = new Date()) {
-  if (!puesto || puesto.estado === 'cerrado' || !estaEnHorario(puesto.horario, ahora)) {
+  if (
+    !puesto ||
+    puesto.estado === 'cerrado' ||
+    !estaEnHorario(puesto.horario, ahora) ||
+    !fueActualizadoEnTurnoActual(puesto, ahora)
+  ) {
     return 'cerrado'
   }
   return puesto.estado
+}
+
+export function obtenerMotivoEstado(puesto, ahora = new Date()) {
+  if (!puesto) return ''
+  if (!estaEnHorario(puesto.horario, ahora)) {
+    return 'Fuera de horario de atención'
+  }
+  if (obtenerEstadoEfectivo(puesto, ahora) !== 'cerrado') {
+    return ''
+  }
+  if (
+    puesto.estado_actualizado_en !== undefined &&
+    !fueActualizadoEnTurnoActual(puesto, ahora)
+  ) {
+    return 'En horario · El propietario aún no ha abierto hoy'
+  }
+  return 'Cerrado por el propietario en este turno'
 }
 
 export function obtenerPuestoActivoEnMesa(listaPuestos, ahora = new Date()) {

@@ -22,6 +22,7 @@ import {
   DIAS_CORTO,
   estaEnHorario,
   formatearHorario,
+  fueActualizadoEnTurnoActual,
   obtenerEstadoEfectivo,
 } from '../lib/horarios'
 
@@ -162,11 +163,11 @@ export default function OwnerDashboard({ session, perfil }) {
       .from('puestos')
       .update({ estado: 'cerrado' })
       .eq('id', puesto.id)
-      .select('id, estado')
+      .select()
       .single()
       .then(({ data, error }) => {
         if (!active || error || !data) return
-        setPuesto((prev) => (prev ? { ...prev, estado: data.estado } : prev))
+        setPuesto((prev) => (prev ? { ...prev, ...data } : prev))
       })
 
     return () => {
@@ -204,7 +205,7 @@ export default function OwnerDashboard({ session, perfil }) {
       .from('puestos')
       .update({ estado: nuevoEstado })
       .eq('id', puesto.id)
-      .select('id, estado')
+      .select()
       .single()
 
     setGuardandoEstado(false)
@@ -214,7 +215,7 @@ export default function OwnerDashboard({ session, perfil }) {
       return
     }
 
-    setPuesto((prev) => (prev ? { ...prev, estado: data.estado } : prev))
+    setPuesto((prev) => (prev ? { ...prev, ...data } : prev))
     setFeedback({ tipo: 'ok', texto: `Puesto marcado como ${data.estado}.` })
   }
 
@@ -537,6 +538,15 @@ export default function OwnerDashboard({ session, perfil }) {
                   permanece cerrado automáticamente.
                 </p>
               )}
+              {enHorario &&
+                estadoEfectivo === 'cerrado' &&
+                puesto.estado_actualizado_en !== undefined &&
+                !fueActualizadoEnTurnoActual(puesto, ahora) && (
+                  <p className="text-xs text-blue-800 bg-blue-50 border border-blue-200 rounded-xl px-3 py-2">
+                    Tu horario ya inició, pero los visitantes ven tu puesto cerrado hasta que toques
+                    «Abierto».
+                  </p>
+                )}
             </section>
 
             {/* Tarjeta 2: Ubicación y horario (solo lectura) */}
