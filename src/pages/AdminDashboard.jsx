@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Clock, MapPin, RefreshCw, Store, X } from 'lucide-react'
+import { Clock, MapPin, RefreshCw, Store, Users, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { formatearErrorSupabase } from '../lib/supabaseErrors'
 import MesasTab from '../components/admin/MesasTab'
 import HorariosTab from '../components/admin/HorariosTab'
 import PuestosTab from '../components/admin/PuestosTab'
+import PropietariosTab from '../components/admin/PropietariosTab'
 
 export default function AdminDashboard({ session, perfil }) {
   const [tab, setTab] = useState('puestos')
@@ -61,9 +62,10 @@ export default function AdminDashboard({ session, perfil }) {
   }
 
   const tabs = [
+    { id: 'puestos', label: 'Puestos', count: puestos.length, Icon: Store },
     { id: 'mesas', label: 'Mesas', count: mesas.length, Icon: MapPin },
     { id: 'horarios', label: 'Horarios', count: horarios.length, Icon: Clock },
-    { id: 'puestos', label: 'Puestos', count: puestos.length, Icon: Store },
+    { id: 'propietarios', label: 'Dueños', count: perfiles.length, Icon: Users },
   ]
 
   return (
@@ -89,7 +91,7 @@ export default function AdminDashboard({ session, perfil }) {
         </div>
 
         {/* Pestañas */}
-        <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+        <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-2xl">
           {tabs.map(({ id, label, count, Icon }) => {
             const activa = tab === id
             return (
@@ -97,23 +99,25 @@ export default function AdminDashboard({ session, perfil }) {
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                className={`py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 transition ${
                   activa
                     ? 'bg-white text-blue-600 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{label}</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] ${
-                    activa
-                      ? 'bg-blue-50 text-blue-700'
-                      : 'bg-slate-200/80 text-slate-600'
-                  }`}
-                >
-                  {count}
-                </span>
+                <div className="flex items-center gap-1">
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] leading-none ${
+                      activa
+                        ? 'bg-blue-50 text-blue-700'
+                        : 'bg-slate-200/80 text-slate-600'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </div>
+                <span className="truncate">{label}</span>
               </button>
             )
           })}
@@ -155,6 +159,14 @@ export default function AdminDashboard({ session, perfil }) {
         ) : tab === 'horarios' ? (
           <HorariosTab
             horarios={horarios}
+            puestos={puestos}
+            onRecargar={cargarTodo}
+            onFeedback={setFeedback}
+          />
+        ) : tab === 'propietarios' ? (
+          <PropietariosTab
+            session={session}
+            perfiles={perfiles}
             puestos={puestos}
             onRecargar={cargarTodo}
             onFeedback={setFeedback}
