@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { Map, Store, ShieldCheck, LogIn, LogOut } from 'lucide-react'
+import { Compass, Map, Store, ShieldCheck, LogIn, LogOut } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 
 export default function BottomNav({ session, perfil }) {
@@ -17,6 +17,11 @@ export default function BottomNav({ session, perfil }) {
         <Link to="/" className={itemClass(pathname === '/')}>
           <Map className="w-5 h-5" />
           <span>Mapa</span>
+        </Link>
+
+        <Link to="/explorar" className={itemClass(pathname === '/explorar')}>
+          <Compass className="w-5 h-5" />
+          <span>Explorar</span>
         </Link>
 
         {perfil?.rol === 'propietario' && (

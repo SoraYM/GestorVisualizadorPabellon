@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { RefreshCw, Search } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { obtenerEstadoEfectivo, obtenerPuestoActivoEnMesa } from '../lib/horarios'
 import MesaSheet from '../components/MesaSheet'
 
 export default function PublicMap() {
+  const location = useLocation()
   const [mesas, setMesas] = useState([])
   const [puestos, setPuestos] = useState([])
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState('Todos')
-  const [mesaSeleccionadaId, setMesaSeleccionadaId] = useState(null)
+  const [mesaSeleccionadaId, setMesaSeleccionadaId] = useState(
+    () => location.state?.mesaId ?? null
+  )
   const [cargando, setCargando] = useState(true)
   const [realtimeEstado, setRealtimeEstado] = useState('conectando')
   const [actualizando, setActualizando] = useState(false)

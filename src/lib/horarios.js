@@ -92,6 +92,54 @@ export function obtenerPuestoActivoEnMesa(listaPuestos, ahora = new Date()) {
   return listaPuestos.find((p) => estaEnHorario(p.horario, ahora)) || null
 }
 
+export function esSiguienteTurnoHoy(horario, ahora = new Date()) {
+  if (!horario || !Array.isArray(horario.dias)) return false
+
+  const diaISO = ahora.getDay() === 0 ? 7 : ahora.getDay()
+  if (!horario.dias.map(Number).includes(diaISO)) return false
+
+  const inicio = horaAMinutos(horario.hora_inicio)
+  const fin = horaAMinutos(horario.hora_fin)
+  if (inicio === null || fin === null || fin <= inicio) return false
+
+  const minutosAhora = ahora.getHours() * 60 + ahora.getMinutes()
+  return minutosAhora < inicio
+}
+
+export function obtenerProximaApertura(horario, ahora = new Date()) {
+  if (!horario || !Array.isArray(horario.dias) || horario.dias.length === 0) {
+    return null
+  }
+
+  const diasSet = new Set(horario.dias.map(Number))
+  const inicio = horaAMinutos(horario.hora_inicio)
+  if (inicio === null) return null
+
+  const horaTexto = horario.hora_inicio?.slice(0, 5) || '--:--'
+  const diaISO = ahora.getDay() === 0 ? 7 : ahora.getDay()
+  const minutosAhora = ahora.getHours() * 60 + ahora.getMinutes()
+
+  for (let offset = 0; offset <= 7; offset += 1) {
+    const diaCandidato = ((diaISO - 1 + offset) % 7) + 1
+    if (!diasSet.has(diaCandidato)) continue
+
+    if (offset === 0) {
+      if (minutosAhora < inicio) {
+        return `Hoy · ${horaTexto}`
+      }
+      continue
+    }
+
+    if (offset === 1) {
+      return `Mañana · ${horaTexto}`
+    }
+
+    return `${DIAS_CORTO[diaCandidato]} · ${horaTexto}`
+  }
+
+  return null
+}
+
 export function formatearHorario(horario) {
   if (!horario) return 'Sin horario asignado'
   const dias = Array.isArray(horario.dias)

@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
 import { supabase } from './lib/supabase'
 import BottomNav from './components/BottomNav'
 import PublicMap from './pages/PublicMap'
+import Explore from './pages/Explore'
 import Login from './pages/Login'
 import OwnerDashboard from './pages/OwnerDashboard'
 import AdminDashboard from './pages/AdminDashboard'
@@ -120,6 +121,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<PublicMap />} />
+        <Route path="/explorar" element={<Explore />} />
         <Route
           path="/login"
           element={
