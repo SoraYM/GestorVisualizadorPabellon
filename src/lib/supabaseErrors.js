@@ -10,6 +10,9 @@ export function formatearErrorSupabase(error) {
     if (texto.includes('propietario')) {
       return `Propietario duplicado: este propietario ya tiene un puesto asignado. (${error.message})`
     }
+    if (texto.includes('categoria')) {
+      return `Categoría duplicada: ya existe una categoría con ese nombre. (${error.message})`
+    }
     if (
       texto.includes('zona') ||
       texto.includes('fila') ||

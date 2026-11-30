@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Clock, MapPin, RefreshCw, Store, Users, X } from 'lucide-react'
+import { Clock, MapPin, RefreshCw, Store, Tag, Users, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { formatearErrorSupabase } from '../lib/supabaseErrors'
 import MesasTab from '../components/admin/MesasTab'
 import HorariosTab from '../components/admin/HorariosTab'
 import PuestosTab from '../components/admin/PuestosTab'
 import PropietariosTab from '../components/admin/PropietariosTab'
+import CategoriasTab from '../components/admin/CategoriasTab'
 
 export default function AdminDashboard({ session, perfil }) {
   const [tab, setTab] = useState('puestos')
@@ -13,23 +14,39 @@ export default function AdminDashboard({ session, perfil }) {
   const [horarios, setHorarios] = useState([])
   const [puestos, setPuestos] = useState([])
   const [perfiles, setPerfiles] = useState([])
+  const [categorias, setCategorias] = useState([])
+  const [tablaCategoriasFaltante, setTablaCategoriasFaltante] = useState(false)
   const [cargando, setCargando] = useState(true)
   const [refrescando, setRefrescando] = useState(false)
   const [feedback, setFeedback] = useState(null)
 
   const cargarTodo = useCallback(async () => {
-    const [resMesas, resHorarios, resPuestos, resPerfiles] = await Promise.all([
-      supabase.from('mesas').select('*').order('zona').order('fila').order('columna'),
-      supabase.from('horarios').select('*').order('hora_inicio').order('id'),
-      supabase
-        .from('puestos')
-        .select('*, mesa:mesas(*), horario:horarios(*)')
-        .order('id'),
-      supabase.from('perfiles').select('*').order('nombre'),
-    ])
+    const [resMesas, resHorarios, resPuestos, resPerfiles, resCategorias] =
+      await Promise.all([
+        supabase.from('mesas').select('*').order('zona').order('fila').order('columna'),
+        supabase.from('horarios').select('*').order('hora_inicio').order('id'),
+        supabase
+          .from('puestos')
+          .select('*, mesa:mesas(*), horario:horarios(*)')
+          .order('id'),
+        supabase.from('perfiles').select('*').order('nombre'),
+        supabase.from('categorias').select('*').order('nombre'),
+      ])
+
+    const errCat = resCategorias.error
+    const esTablaFaltante = Boolean(
+      errCat &&
+        (errCat.code === '42P01' ||
+          errCat.code === 'PGRST205' ||
+          (errCat.message || '').includes('Could not find the table'))
+    )
 
     const primerError =
-      resMesas.error || resHorarios.error || resPuestos.error || resPerfiles.error
+      resMesas.error ||
+      resHorarios.error ||
+      resPuestos.error ||
+      resPerfiles.error ||
+      (errCat && !esTablaFaltante ? errCat : null)
 
     if (primerError) {
       setFeedback({ tipo: 'error', texto: formatearErrorSupabase(primerError) })
@@ -38,6 +55,13 @@ export default function AdminDashboard({ session, perfil }) {
       setHorarios(resHorarios.data || [])
       setPuestos(resPuestos.data || [])
       setPerfiles(resPerfiles.data || [])
+      if (esTablaFaltante) {
+        setTablaCategoriasFaltante(true)
+        setCategorias([])
+      } else {
+        setTablaCategoriasFaltante(false)
+        setCategorias(resCategorias.data || [])
+      }
     }
 
     setCargando(false)
@@ -66,6 +90,7 @@ export default function AdminDashboard({ session, perfil }) {
     { id: 'mesas', label: 'Mesas', count: mesas.length, Icon: MapPin },
     { id: 'horarios', label: 'Horarios', count: horarios.length, Icon: Clock },
     { id: 'propietarios', label: 'Dueños', count: perfiles.length, Icon: Users },
+    { id: 'categorias', label: 'Categorías', count: categorias.length, Icon: Tag },
   ]
 
   return (
@@ -91,7 +116,7 @@ export default function AdminDashboard({ session, perfil }) {
         </div>
 
         {/* Pestañas */}
-        <div className="grid grid-cols-4 gap-1 bg-slate-100 p-1 rounded-2xl">
+        <div className="flex gap-1 overflow-x-auto bg-slate-100 p-1 rounded-2xl">
           {tabs.map(({ id, label, count, Icon }) => {
             const activa = tab === id
             return (
@@ -99,7 +124,7 @@ export default function AdminDashboard({ session, perfil }) {
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`py-2 px-1 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 transition ${
+                className={`flex-1 min-w-[72px] shrink-0 py-2 px-1.5 rounded-xl text-[11px] font-bold flex flex-col items-center justify-center gap-0.5 transition ${
                   activa
                     ? 'bg-white text-blue-600 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -117,7 +142,7 @@ export default function AdminDashboard({ session, perfil }) {
                     {count}
                   </span>
                 </div>
-                <span className="truncate">{label}</span>
+                <span className="whitespace-nowrap">{label}</span>
               </button>
             )
           })}
@@ -171,12 +196,21 @@ export default function AdminDashboard({ session, perfil }) {
             onRecargar={cargarTodo}
             onFeedback={setFeedback}
           />
+        ) : tab === 'categorias' ? (
+          <CategoriasTab
+            categorias={categorias}
+            tablaFaltante={tablaCategoriasFaltante}
+            puestos={puestos}
+            onRecargar={cargarTodo}
+            onFeedback={setFeedback}
+          />
         ) : (
           <PuestosTab
             puestos={puestos}
             mesas={mesas}
             horarios={horarios}
             perfiles={perfiles}
+            categorias={categorias}
             onRecargar={cargarTodo}
             onFeedback={setFeedback}
           />

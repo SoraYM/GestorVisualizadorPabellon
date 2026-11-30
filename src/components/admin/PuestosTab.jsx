@@ -17,6 +17,7 @@ export default function PuestosTab({
   mesas,
   horarios,
   perfiles,
+  categorias = [],
   onRecargar,
   onFeedback,
 }) {
@@ -66,6 +67,20 @@ export default function PuestosTab({
     return lista
   }, [perfiles, editando, perfilesPorId])
 
+  const categoriasActivas = useMemo(
+    () => categorias.filter((c) => c.activa).map((c) => c.nombre),
+    [categorias]
+  )
+
+  const opcionesCategoria = useMemo(() => {
+    const base = categoriasActivas.length > 0 ? categoriasActivas : CATEGORIAS_SUGERIDAS
+    const actual = categoria.trim()
+    if (actual && !base.includes(actual)) {
+      return [actual, ...base]
+    }
+    return base
+  }, [categoriasActivas, categoria])
+
   const abrirModalNuevo = () => {
     const primeraMesaActiva = mesas.find((m) => m.activa) || mesas[0]
     const primerHorario = horarios[0]
@@ -75,7 +90,7 @@ export default function PuestosTab({
 
     setEditando(null)
     setNombre('')
-    setCategoria('Comida')
+    setCategoria(categoriasActivas[0] || 'Comida')
     setMesaId(primeraMesaActiva ? String(primeraMesaActiva.id) : '')
     setHorarioId(primerHorario ? String(primerHorario.id) : '')
     setPropietarioId(primerPropietarioLibre ? primerPropietarioLibre.id : '')
@@ -390,31 +405,50 @@ export default function PuestosTab({
                 >
                   Categoría
                 </label>
-                <input
-                  id="admin-puesto-categoria"
-                  type="text"
-                  required
-                  value={categoria}
-                  onChange={(e) => setCategoria(e.target.value)}
-                  placeholder="Ej. Comida"
-                  className="w-full px-3.5 py-2.5 text-sm bg-slate-100 rounded-xl border border-transparent focus:bg-white focus:border-blue-500 focus:outline-none"
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  {CATEGORIAS_SUGERIDAS.map((cat) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setCategoria(cat)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-                        categoria === cat
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-slate-50 text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  ))}
-                </div>
+                {categoriasActivas.length > 0 ? (
+                  <select
+                    id="admin-puesto-categoria"
+                    required
+                    value={categoria}
+                    onChange={(e) => setCategoria(e.target.value)}
+                    className="w-full px-3.5 py-2.5 text-sm bg-slate-100 rounded-xl border border-transparent focus:bg-white focus:border-blue-500 focus:outline-none"
+                  >
+                    <option value="">Selecciona una categoría...</option>
+                    {opcionesCategoria.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <>
+                    <input
+                      id="admin-puesto-categoria"
+                      type="text"
+                      required
+                      value={categoria}
+                      onChange={(e) => setCategoria(e.target.value)}
+                      placeholder="Ej. Comida"
+                      className="w-full px-3.5 py-2.5 text-sm bg-slate-100 rounded-xl border border-transparent focus:bg-white focus:border-blue-500 focus:outline-none"
+                    />
+                    <div className="flex flex-wrap gap-1.5">
+                      {CATEGORIAS_SUGERIDAS.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setCategoria(cat)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                            categoria === cat
+                              ? 'bg-blue-600 text-white border-blue-600'
+                              : 'bg-slate-50 text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          {cat}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className="space-y-1">

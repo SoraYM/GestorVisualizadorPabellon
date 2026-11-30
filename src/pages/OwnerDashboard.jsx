@@ -80,6 +80,7 @@ function formatearErrorSupabase(error) {
 
 export default function OwnerDashboard({ session, perfil }) {
   const [puesto, setPuesto] = useState(null)
+  const [categoriasBd, setCategoriasBd] = useState([])
   const [cargando, setCargando] = useState(true)
   const [feedback, setFeedback] = useState(null)
   const [ahora, setAhora] = useState(() => new Date())
@@ -111,26 +112,38 @@ export default function OwnerDashboard({ session, perfil }) {
     const userId = session?.user?.id
     if (!userId) return
 
-    supabase
-      .from('puestos')
-      .select('*, mesa:mesas(*), horario:horarios(*), articulos(*)')
-      .eq('propietario_id', userId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!active) return
-        if (error) {
-          setFeedback({ tipo: 'error', texto: error.message })
-        } else {
-          setPuesto(data || null)
-          if (data) {
-            setNombre(data.nombre || '')
-            setCategoria(data.categoria || '')
-            setDescripcion(data.descripcion || '')
-            setImagenUrl(data.imagen_url || '')
-          }
+    Promise.all([
+      supabase
+        .from('puestos')
+        .select('*, mesa:mesas(*), horario:horarios(*), articulos(*)')
+        .eq('propietario_id', userId)
+        .maybeSingle(),
+      supabase
+        .from('categorias')
+        .select('id, nombre, activa')
+        .eq('activa', true)
+        .order('nombre'),
+    ]).then(([resPuesto, resCat]) => {
+      if (!active) return
+      if (resPuesto.error) {
+        setFeedback({ tipo: 'error', texto: resPuesto.error.message })
+      } else {
+        const data = resPuesto.data || null
+        setPuesto(data)
+        if (data) {
+          setNombre(data.nombre || '')
+          setCategoria(data.categoria || '')
+          setDescripcion(data.descripcion || '')
+          setImagenUrl(data.imagen_url || '')
         }
-        setCargando(false)
-      })
+      }
+
+      if (!resCat.error && resCat.data) {
+        setCategoriasBd(resCat.data)
+      }
+
+      setCargando(false)
+    })
 
     return () => {
       active = false
@@ -174,6 +187,16 @@ export default function OwnerDashboard({ session, perfil }) {
       active = false
     }
   }, [puesto, ahora])
+
+  const opcionesCategoria = useMemo(() => {
+    const nombres = categoriasBd.map((c) => c.nombre)
+    if (nombres.length === 0) return []
+    const actual = categoria.trim()
+    if (actual && !nombres.includes(actual)) {
+      return [actual, ...nombres]
+    }
+    return nombres
+  }, [categoriasBd, categoria])
 
   const enHorario = estaEnHorario(puesto?.horario, ahora)
   const estadoEfectivo = obtenerEstadoEfectivo(puesto, ahora)
@@ -646,31 +669,50 @@ export default function OwnerDashboard({ session, perfil }) {
                     >
                       Categoría
                     </label>
-                    <input
-                      id="puesto-categoria"
-                      type="text"
-                      required
-                      value={categoria}
-                      onChange={(e) => setCategoria(e.target.value)}
-                      placeholder="Ej. Comida"
-                      className="w-full px-3.5 py-2.5 text-sm bg-slate-100 rounded-xl border border-transparent focus:bg-white focus:border-blue-500 focus:outline-none"
-                    />
-                    <div className="flex flex-wrap gap-1.5">
-                      {CATEGORIAS_SUGERIDAS.map((cat) => (
-                        <button
-                          key={cat}
-                          type="button"
-                          onClick={() => setCategoria(cat)}
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
-                            categoria === cat
-                              ? 'bg-blue-600 text-white border-blue-600'
-                              : 'bg-slate-50 text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          {cat}
-                        </button>
-                      ))}
-                    </div>
+                    {opcionesCategoria.length > 0 ? (
+                      <select
+                        id="puesto-categoria"
+                        required
+                        value={categoria}
+                        onChange={(e) => setCategoria(e.target.value)}
+                        className="w-full px-3.5 py-2.5 text-sm bg-slate-100 rounded-xl border border-transparent focus:bg-white focus:border-blue-500 focus:outline-none"
+                      >
+                        <option value="">Selecciona una categoría...</option>
+                        {opcionesCategoria.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <>
+                        <input
+                          id="puesto-categoria"
+                          type="text"
+                          required
+                          value={categoria}
+                          onChange={(e) => setCategoria(e.target.value)}
+                          placeholder="Ej. Comida"
+                          className="w-full px-3.5 py-2.5 text-sm bg-slate-100 rounded-xl border border-transparent focus:bg-white focus:border-blue-500 focus:outline-none"
+                        />
+                        <div className="flex flex-wrap gap-1.5">
+                          {CATEGORIAS_SUGERIDAS.map((cat) => (
+                            <button
+                              key={cat}
+                              type="button"
+                              onClick={() => setCategoria(cat)}
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                                categoria === cat
+                                  ? 'bg-blue-600 text-white border-blue-600'
+                                  : 'bg-slate-50 text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              {cat}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   <div className="space-y-1">
